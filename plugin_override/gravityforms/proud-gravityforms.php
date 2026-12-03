@@ -181,7 +181,11 @@ function proud_gform_autocomplete_has_stored($field) {
  * "normal" format (customers can label those anything, so no token is safe),
  * come back as the same object. Otherwise a clone is returned with
  * enableAutocomplete on and blank tokens filled; tokens an admin set, including
- * "off", are kept. The clone keeps Gravity Forms' in-request form cache clean.
+ * "off", are kept. Stored tokens only count as admin-set when Enable Autocomplete
+ * is on: the form editor saves GF's defaults ("tel", "email", name parts) on
+ * every new field, so with the setting off they are replaced by the mapped tokens
+ * (wp-proudcity#3040: a stored default "tel" would otherwise block "tel-national").
+ * The clone keeps Gravity Forms' in-request form cache clean.
  *
  * With $fill false (not the first field of its kind on the form, wp-proudcity#3040)
  * no token is introduced. A field with no stored tokens comes back as the same
@@ -223,12 +227,15 @@ function proud_gform_autocomplete_field($field, $fill = true) {
         }
     }
 
+    // Stored values are the admin's only when Enable Autocomplete is on.
+    $honor = ! empty($field->enableAutocomplete);
+
     $clone = clone $field;
     $clone->enableAutocomplete = true;
 
     if (isset($clone->autocompleteAttribute) || isset($tokens['field'])) {
         $clone->autocompleteAttribute = proud_gform_autocomplete_resolve(
-            isset($clone->autocompleteAttribute) ? $clone->autocompleteAttribute : null,
+            $honor && isset($clone->autocompleteAttribute) ? $clone->autocompleteAttribute : null,
             isset($tokens['field']) ? $tokens['field'] : null
         );
     }
@@ -250,7 +257,7 @@ function proud_gform_autocomplete_field($field, $fill = true) {
                 continue;
             }
             $inputs[ $i ]['autocompleteAttribute'] = proud_gform_autocomplete_resolve(
-                isset($input['autocompleteAttribute']) ? $input['autocompleteAttribute'] : null,
+                $honor && isset($input['autocompleteAttribute']) ? $input['autocompleteAttribute'] : null,
                 $mapped
             );
         }

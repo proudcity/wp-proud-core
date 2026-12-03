@@ -136,14 +136,14 @@ class GravityFormsAutocompleteTest extends TestCase
     public function test_admin_tokens_preserved_including_off(): void
     {
         $f   = $this->field('name', [
-            'nameFormat' => 'advanced',
+            'nameFormat' => 'advanced', 'enableAutocomplete' => true,
             'inputs'     => $this->inputs(4, [3, 6], [3 => 'nickname', 6 => 'off']),
         ]);
         $out = $this->render($f);
         $this->assertSame(['4.3' => 'nickname', '4.6' => 'off'], $this->tokens($out));
 
         $phone = $this->render($this->field('phone', ['autocompleteAttribute' => 'off', 'enableAutocomplete' => false]));
-        $this->assertSame('off', $phone->autocompleteAttribute);
+        $this->assertSame('tel', $phone->autocompleteAttribute);
         $this->assertTrue($phone->enableAutocomplete);
     }
 
@@ -224,15 +224,15 @@ class GravityFormsAutocompleteTest extends TestCase
 
     public function test_invalid_token_in_unmapped_slot_is_emptied(): void
     {
-        $f   = $this->field('address', ['inputs' => $this->inputs(7, [9], [9 => '"><script>'])]);
+        $f   = $this->field('address', ['enableAutocomplete' => true, 'inputs' => $this->inputs(7, [9], [9 => '"><script>'])]);
         $this->assertSame(['7.9' => ''], $this->tokens($this->render($f)));
     }
 
     public function test_off_and_multi_token_values_kept(): void
     {
-        $out = $this->render($this->field('email', ['autocompleteAttribute' => 'section-a email']));
+        $out = $this->render($this->field('email', ['enableAutocomplete' => true, 'autocompleteAttribute' => 'section-a email']));
         $this->assertSame('section-a email', $out->autocompleteAttribute);
-        $this->assertSame('off', $this->render($this->field('website', ['autocompleteAttribute' => 'off']))->autocompleteAttribute);
+        $this->assertSame('off', $this->render($this->field('website', ['enableAutocomplete' => true, 'autocompleteAttribute' => 'off']))->autocompleteAttribute);
     }
 
     private function section(int $base): array
@@ -288,10 +288,19 @@ class GravityFormsAutocompleteTest extends TestCase
         $this->assertSame('tel', $this->render($unmasked)->autocompleteAttribute);
     }
 
+    public function test_gf_default_tokens_ignored_when_autocomplete_off(): void
+    {
+        // Form editor saves GF defaults even with Enable Autocomplete off (Sonoma form 162).
+        $phone = $this->field('phone', ['phoneFormat' => 'standard', 'enableAutocomplete' => false, 'autocompleteAttribute' => 'tel']);
+        $name  = $this->field('name', ['nameFormat' => 'advanced', 'enableAutocomplete' => false, 'inputs' => $this->inputs(1, [3, 6], [3 => 'nickname', 6 => '"><b>'])]);
+        $this->assertSame('tel-national', $this->render($phone)->autocompleteAttribute);
+        $this->assertSame(['1.3' => 'given-name', '1.6' => 'family-name'], $this->tokens($this->render($name)));
+    }
+
     public function test_admin_tel_and_off_kept_on_standard_phone(): void
     {
-        $tel = $this->render($this->field('phone', ['phoneFormat' => 'standard', 'autocompleteAttribute' => 'tel']));
-        $off = $this->render($this->field('phone', ['phoneFormat' => 'standard', 'autocompleteAttribute' => 'off']));
+        $tel = $this->render($this->field('phone', ['phoneFormat' => 'standard', 'enableAutocomplete' => true, 'autocompleteAttribute' => 'tel']));
+        $off = $this->render($this->field('phone', ['phoneFormat' => 'standard', 'enableAutocomplete' => true, 'autocompleteAttribute' => 'off']));
         $this->assertSame('tel', $tel->autocompleteAttribute);
         $this->assertSame('off', $off->autocompleteAttribute);
     }
