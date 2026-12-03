@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Tests for the render-time autocomplete helpers in
- * plugin_override/gravityforms/proud-gravityforms.php (wp-proudcity#3021,
+ * plugin_override/gravityforms/proud-gravityforms.php (wp-proudcity#3021 and #3040,
  * WCAG 2.1 SC 1.3.5). Fields are plain stdClass objects; GF is not loaded.
  */
 class GravityFormsAutocompleteTest extends TestCase
@@ -41,7 +41,7 @@ class GravityFormsAutocompleteTest extends TestCase
         return $out;
     }
 
-    private function render(stdClass $f): stdClass
+    private function render(object $f): object
     {
         $form = \Proud\Gform\proud_gform_autocomplete_pre_render(['fields' => [$f]]);
         return $form['fields'][0];
@@ -233,5 +233,128 @@ class GravityFormsAutocompleteTest extends TestCase
         $out = $this->render($this->field('email', ['autocompleteAttribute' => 'section-a email']));
         $this->assertSame('section-a email', $out->autocompleteAttribute);
         $this->assertSame('off', $this->render($this->field('website', ['autocompleteAttribute' => 'off']))->autocompleteAttribute);
+    }
+
+    private function section(int $base): array
+    {
+        return [
+            $this->field('name', ['id' => $base + 1, 'nameFormat' => 'advanced', 'inputs' => $this->inputs($base + 1, [3, 6])]),
+            $this->field('email', ['id' => $base + 2]),
+            $this->field('phone', ['id' => $base + 3, 'phoneFormat' => 'standard']),
+            $this->field('address', ['id' => $base + 4, 'inputs' => $this->inputs($base + 4, [1, 3])]),
+            $this->field('website', ['id' => $base + 5]),
+        ];
+    }
+
+    private function twoSectionFields(): array
+    {
+        return array_merge(
+            [$this->field('section')],
+            $this->section(10),
+            [$this->field('text'), $this->field('page'), $this->field('section')],
+            $this->section(20)
+        );
+    }
+
+    public function test_phone_standard_gets_tel_national_others_tel(): void
+    {
+        $this->assertSame('tel-national', $this->render($this->field('phone', ['phoneFormat' => 'standard']))->autocompleteAttribute);
+        foreach (['international', 'formatted', 'bogus', null] as $format) {
+            $this->assertSame('tel', $this->render($this->field('phone', ['phoneFormat' => $format]))->autocompleteAttribute, (string) $format);
+        }
+    }
+
+    public function test_phone_input_mask_gets_tel_national(): void
+    {
+        $f = $this->field('phone', ['inputMask' => true, 'inputMaskValue' => '(999) 999-9999']);
+        $this->assertSame('tel-national', $this->render($f)->autocompleteAttribute);
+    }
+
+    public function test_phone_custom_format_mask(): void
+    {
+        $masked = new class {
+            public $type = 'phone';
+            public function get_phone_format() { return ['mask' => '999-999-9999']; }
+        };
+        $unmasked = new class {
+            public $type = 'phone';
+            public function get_phone_format() { return ['mask' => false]; }
+        };
+        $this->assertSame('tel-national', $this->render($masked)->autocompleteAttribute);
+        $this->assertSame('tel', $this->render($unmasked)->autocompleteAttribute);
+    }
+
+    public function test_admin_tel_and_off_kept_on_standard_phone(): void
+    {
+        $tel = $this->render($this->field('phone', ['phoneFormat' => 'standard', 'autocompleteAttribute' => 'tel']));
+        $off = $this->render($this->field('phone', ['phoneFormat' => 'standard', 'autocompleteAttribute' => 'off']));
+        $this->assertSame('tel', $tel->autocompleteAttribute);
+        $this->assertSame('off', $off->autocompleteAttribute);
+    }
+
+    public function test_only_first_field_of_each_kind_gets_tokens(): void
+    {
+        $fields = $this->twoSectionFields();
+        $out    = \Proud\Gform\proud_gform_autocomplete_pre_render(['fields' => $fields])['fields'];
+
+        $this->assertSame(['11.3' => 'given-name', '11.6' => 'family-name'], $this->tokens($out[1]));
+        $this->assertSame('email', $out[2]->autocompleteAttribute);
+        $this->assertSame('tel-national', $out[3]->autocompleteAttribute);
+        $this->assertSame(['14.1' => 'address-line1', '14.3' => 'address-level2'], $this->tokens($out[4]));
+        $this->assertSame('url', $out[5]->autocompleteAttribute);
+
+        foreach ([9, 10, 11, 12, 13] as $i) {
+            $this->assertSame($fields[ $i ], $out[ $i ], "field index {$i}");
+            $this->assertFalse(isset($out[ $i ]->enableAutocomplete), "field index {$i}");
+        }
+    }
+
+    public function test_later_field_admin_token_kept_and_invalid_blanked(): void
+    {
+        $admin   = $this->field('email', ['autocompleteAttribute' => 'section-b email']);
+        $invalid = $this->field('phone', ['autocompleteAttribute' => 'x" onfocus="y']);
+        $addr    = $this->field('address', ['inputs' => $this->inputs(7, [1, 3], [1 => 'off', 3 => '"><b>'])]);
+        $form    = \Proud\Gform\proud_gform_autocomplete_pre_render(['fields' => [
+            $this->field('email'), $this->field('phone'), $this->field('address'), $admin, $invalid, $addr,
+        ]])['fields'];
+
+        $this->assertSame('section-b email', $form[3]->autocompleteAttribute);
+        $this->assertTrue($form[3]->enableAutocomplete);
+        $this->assertSame('', $form[4]->autocompleteAttribute);
+        $this->assertTrue($form[4]->enableAutocomplete);
+        $this->assertSame(['7.1' => 'off', '7.3' => ''], $this->tokens($form[5]));
+    }
+
+    public function test_simple_name_claims_the_kind(): void
+    {
+        $simple   = $this->field('name', ['nameFormat' => 'simple']);
+        $advanced = $this->field('name', ['nameFormat' => 'advanced', 'inputs' => $this->inputs(4, [3])]);
+        $out      = \Proud\Gform\proud_gform_autocomplete_pre_render(['fields' => [$simple, $advanced]])['fields'];
+
+        $this->assertSame($simple, $out[0]);
+        $this->assertSame($advanced, $out[1]);
+    }
+
+    public function test_hidden_and_administrative_fields_do_not_claim(): void
+    {
+        foreach (['hidden', 'administrative'] as $vis) {
+            $first  = $this->field('email', ['visibility' => $vis]);
+            $second = $this->field('email', ['visibility' => 'visible']);
+            $out    = \Proud\Gform\proud_gform_autocomplete_pre_render(['fields' => [$first, $second]])['fields'];
+
+            $this->assertSame($first, $out[0], $vis);
+            $this->assertSame('email', $out[1]->autocompleteAttribute, $vis);
+        }
+    }
+
+    public function test_multi_field_form_idempotent_and_originals_untouched(): void
+    {
+        $fields = $this->twoSectionFields();
+        $before = unserialize(serialize($fields));
+        $once   = \Proud\Gform\proud_gform_autocomplete_pre_render(['fields' => $fields]);
+        $twice  = \Proud\Gform\proud_gform_autocomplete_pre_render($once);
+
+        $this->assertEquals($once, $twice);
+        $this->assertEquals($before, $fields);
     }
 }

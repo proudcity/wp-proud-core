@@ -54,7 +54,7 @@ function proud_gform_valid_export_id($export_id) {
 }
 
 /**
- * Autocomplete tokens (WCAG 2.1 SC 1.3.5, wp-proudcity#3021).
+ * Autocomplete tokens (WCAG 2.1 SC 1.3.5, wp-proudcity#3021, #3040).
  *
  * Gravity Forms only prints an autocomplete attribute when a field's "Enable
  * Autocomplete" setting is on, and that is off on nearly every form. Keys are
@@ -120,6 +120,61 @@ function proud_gform_autocomplete_resolve($existing, $mapped) {
 }
 
 /**
+ * True when a phone field has an input mask (wp-proudcity#3040).
+ *
+ * Browsers fill "tel" with the country code (+1 707-555-1234), and a
+ * "(999) 999-9999" mask reads that 1 as the first area code digit and drops the
+ * last digit. Masked fields get "tel-national" instead. A mask comes from the
+ * phone format ("standard", or a custom one added with gform_phone_formats), or
+ * from inputMask/inputMaskValue.
+ *
+ * @param object $field A GF_Field.
+ * @return bool
+ */
+function proud_gform_autocomplete_phone_masked($field) {
+    if (isset($field->phoneFormat) && $field->phoneFormat === 'standard') {
+        return true;
+    }
+
+    if (method_exists($field, 'get_phone_format')) {
+        $format = $field->get_phone_format();
+        if (is_array($format) && ! empty($format['mask'])) {
+            return true;
+        }
+    }
+
+    return ! empty($field->inputMask) && isset($field->inputMaskValue)
+        && is_string($field->inputMaskValue) && trim($field->inputMaskValue) !== '';
+}
+
+/**
+ * True when a field has a non-blank stored autocomplete value, at field level or
+ * on any input.
+ *
+ * @param object $field A GF_Field.
+ * @return bool
+ */
+function proud_gform_autocomplete_has_stored($field) {
+    $nonblank = function ($v) {
+        return ! ($v === null || $v === false || (is_string($v) && trim($v) === ''));
+    };
+
+    if (isset($field->autocompleteAttribute) && $nonblank($field->autocompleteAttribute)) {
+        return true;
+    }
+
+    if (isset($field->inputs) && is_array($field->inputs)) {
+        foreach ($field->inputs as $input) {
+            if (is_array($input) && isset($input['autocompleteAttribute']) && $nonblank($input['autocompleteAttribute'])) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
  * Returns a field ready to print autocomplete attributes.
  *
  * Field types outside the allowlist, and name fields in the simple or legacy
@@ -128,10 +183,16 @@ function proud_gform_autocomplete_resolve($existing, $mapped) {
  * enableAutocomplete on and blank tokens filled; tokens an admin set, including
  * "off", are kept. The clone keeps Gravity Forms' in-request form cache clean.
  *
+ * With $fill false (not the first field of its kind on the form, wp-proudcity#3040)
+ * no token is introduced. A field with no stored tokens comes back as the same
+ * object; stored tokens are still passed through proud_gform_autocomplete_resolve()
+ * so invalid ones are blanked.
+ *
  * @param object $field A GF_Field.
+ * @param bool   $fill  Whether to fill blank slots with the mapped tokens.
  * @return object
  */
-function proud_gform_autocomplete_field($field) {
+function proud_gform_autocomplete_field($field, $fill = true) {
     if (! is_object($field) || ! isset($field->type) || ! is_string($field->type)) {
         return $field;
     }
@@ -145,6 +206,17 @@ function proud_gform_autocomplete_field($field) {
     if ($field->type === 'name') {
         $format = isset($field->nameFormat) ? $field->nameFormat : '';
         if ($format !== 'advanced' && $format !== 'extended') {
+            return $field;
+        }
+    }
+
+    if ($field->type === 'phone' && proud_gform_autocomplete_phone_masked($field)) {
+        $tokens['field'] = 'tel-national';
+    }
+
+    if (! $fill) {
+        $tokens = [];
+        if (! proud_gform_autocomplete_has_stored($field)) {
             return $field;
         }
     }
@@ -187,7 +259,14 @@ function proud_gform_autocomplete_field($field) {
 }
 
 /**
- * gform_pre_render: apply proud_gform_autocomplete_field() to every field.
+ * gform_pre_render: apply proud_gform_autocomplete_field() to the fields.
+ *
+ * Only the first field of each kind (name, email, phone, address, website) in
+ * form order is filled with tokens (wp-proudcity#3040): later ones are usually
+ * about someone else (an Artist section after a Nominator section), and WCAG
+ * 1.3.5 only covers fields about the user. Later fields keep Gravity Forms'
+ * default unless an admin set tokens. Hidden and administrative fields never
+ * claim a kind. Simple/legacy name fields do, even though they get no tokens.
  *
  * @param array $form
  * @return array
@@ -197,8 +276,24 @@ function proud_gform_autocomplete_pre_render($form) {
         return $form;
     }
 
+    $map     = proud_gform_autocomplete_tokens();
+    $claimed = [];
+
     foreach ($form['fields'] as $i => $field) {
-        $form['fields'][ $i ] = proud_gform_autocomplete_field($field);
+        if (! is_object($field) || ! isset($field->type) || ! is_string($field->type) || ! isset($map[ $field->type ])) {
+            continue;
+        }
+
+        $kind       = $field->type;
+        $visibility = isset($field->visibility) ? $field->visibility : '';
+        if ($visibility === 'hidden' || $visibility === 'administrative') {
+            $fill = false;
+        } else {
+            $fill             = ! isset($claimed[ $kind ]);
+            $claimed[ $kind ] = true;
+        }
+
+        $form['fields'][ $i ] = proud_gform_autocomplete_field($field, $fill);
     }
 
     return $form;
