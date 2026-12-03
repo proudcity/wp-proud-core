@@ -1,3 +1,14 @@
+## 2026.12.03.1255
+
+- **Gravity Forms autofill no longer saves "+1" in the area code and stops filling other people's sections** (wp-proudcity#3040). Browsers were saving masked US phone numbers as `(170) 755-5123` because the `+1` country code was treated as part of the area code. Autocomplete tokens were also being added to every name, email, phone, address and website field, so a second person's section (for example the Nominator and Artist sections on Sonoma form 162) was filled with the visitor's own details.
+  - Masked US phone fields now use `tel-national`, so autofill saves only the 10 digits.
+  - Only the first name, email, phone, address and website field on a form gets autocomplete tokens. Later fields of the same kind are left alone.
+  - Hidden and admin-only fields don't count as the first field.
+  - Tokens an admin set by hand are kept. A later field with Enable Autocomplete turned off keeps Gravity Forms' default behavior.
+  - Known limit: Gravity Forms' international (formatted) phone type always prints `tel` itself, so a second international phone field on a form is still offered autofill.
+
+References: https://github.com/proudcity/wp-proudcity/issues/3040
+
 ## 2026.11.19.1714
 
 - **Media Gallery widgets show every selected image again** (wp-proudcity#3033). Since WP Media Folder 6.3.0, Media Gallery widgets only showed images uploaded to the page they sit on. WPMF now casts the gallery's `include` IDs to a string, and the widget passes them as an array, so the list came out empty. A `shortcode_atts_gallery` filter now joins array `include`/`exclude` IDs into a comma-separated string before WPMF reads them. Order is kept. String IDs from `[gallery]` shortcodes and blocks are unchanged, and the filter does nothing once WPMF accepts arrays.
