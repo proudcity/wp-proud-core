@@ -108,7 +108,7 @@ function proud_gform_autocomplete_tokens() {
  */
 function proud_gform_autocomplete_resolve($existing, $mapped) {
     if (is_string($existing) && trim($existing) !== '' && preg_match('/^[A-Za-z0-9\- ]+$/', trim($existing)) === 1) {
-        return $existing;
+        return trim($existing);
     }
 
     $blank = $existing === null || $existing === false || (is_string($existing) && trim($existing) === '');
@@ -185,8 +185,9 @@ function proud_gform_autocomplete_has_stored($field) {
  *
  * With $fill false (not the first field of its kind on the form, wp-proudcity#3040)
  * no token is introduced. A field with no stored tokens comes back as the same
- * object; stored tokens are still passed through proud_gform_autocomplete_resolve()
- * so invalid ones are blanked.
+ * object, as does one whose admin has Enable Autocomplete off (GF prints nothing
+ * for it). Otherwise stored tokens are passed through
+ * proud_gform_autocomplete_resolve() so invalid ones are blanked.
  *
  * @param object $field A GF_Field.
  * @param bool   $fill  Whether to fill blank slots with the mapped tokens.
@@ -216,7 +217,8 @@ function proud_gform_autocomplete_field($field, $fill = true) {
 
     if (! $fill) {
         $tokens = [];
-        if (! proud_gform_autocomplete_has_stored($field)) {
+        // Autocomplete turned off by the admin, or nothing stored: leave GF's default.
+        if (empty($field->enableAutocomplete) || ! proud_gform_autocomplete_has_stored($field)) {
             return $field;
         }
     }

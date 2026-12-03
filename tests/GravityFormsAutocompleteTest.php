@@ -274,10 +274,14 @@ class GravityFormsAutocompleteTest extends TestCase
     {
         $masked = new class {
             public $type = 'phone';
+            public $enableAutocomplete;
+            public $autocompleteAttribute;
             public function get_phone_format() { return ['mask' => '999-999-9999']; }
         };
         $unmasked = new class {
             public $type = 'phone';
+            public $enableAutocomplete;
+            public $autocompleteAttribute;
             public function get_phone_format() { return ['mask' => false]; }
         };
         $this->assertSame('tel-national', $this->render($masked)->autocompleteAttribute);
@@ -311,9 +315,9 @@ class GravityFormsAutocompleteTest extends TestCase
 
     public function test_later_field_admin_token_kept_and_invalid_blanked(): void
     {
-        $admin   = $this->field('email', ['autocompleteAttribute' => 'section-b email']);
-        $invalid = $this->field('phone', ['autocompleteAttribute' => 'x" onfocus="y']);
-        $addr    = $this->field('address', ['inputs' => $this->inputs(7, [1, 3], [1 => 'off', 3 => '"><b>'])]);
+        $admin   = $this->field('email', ['enableAutocomplete' => true, 'autocompleteAttribute' => 'section-b email']);
+        $invalid = $this->field('phone', ['enableAutocomplete' => true, 'autocompleteAttribute' => 'x" onfocus="y']);
+        $addr    = $this->field('address', ['enableAutocomplete' => true, 'inputs' => $this->inputs(7, [1, 3], [1 => 'off', 3 => '"><b>'])]);
         $form    = \Proud\Gform\proud_gform_autocomplete_pre_render(['fields' => [
             $this->field('email'), $this->field('phone'), $this->field('address'), $admin, $invalid, $addr,
         ]])['fields'];
@@ -323,6 +327,15 @@ class GravityFormsAutocompleteTest extends TestCase
         $this->assertSame('', $form[4]->autocompleteAttribute);
         $this->assertTrue($form[4]->enableAutocomplete);
         $this->assertSame(['7.1' => 'off', '7.3' => ''], $this->tokens($form[5]));
+    }
+
+    public function test_later_field_with_autocomplete_disabled_left_alone(): void
+    {
+        $stale = $this->field('email', ['enableAutocomplete' => false, 'autocompleteAttribute' => 'email']);
+        $out   = \Proud\Gform\proud_gform_autocomplete_pre_render(['fields' => [$this->field('email'), $stale]])['fields'];
+
+        $this->assertSame($stale, $out[1]);
+        $this->assertFalse($out[1]->enableAutocomplete);
     }
 
     public function test_simple_name_claims_the_kind(): void
