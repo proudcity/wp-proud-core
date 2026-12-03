@@ -129,7 +129,8 @@ class GravityFormsAutocompleteTest extends TestCase
     public function test_phone_and_website(): void
     {
         $this->assertSame('tel', $this->render($this->field('phone'))->autocompleteAttribute);
-        $this->assertSame('url', $this->render($this->field('website'))->autocompleteAttribute);
+        $website = $this->field('website', ['autocompleteAttribute' => 'url']);
+        $this->assertSame($website, $this->render($website), 'website gets no automatic token');
         $this->assertTrue($this->render($this->field('phone'))->enableAutocomplete);
     }
 
@@ -297,6 +298,26 @@ class GravityFormsAutocompleteTest extends TestCase
         $this->assertSame(['1.3' => 'given-name', '1.6' => 'family-name'], $this->tokens($this->render($name)));
     }
 
+    public function test_stored_values_ignored_when_autocomplete_off(): void
+    {
+        foreach ([[], ['enableAutocomplete' => false]] as $off) {
+            $phone = $this->render($this->field('phone', $off + ['autocompleteAttribute' => '"><script>']));
+            $this->assertSame('tel', $phone->autocompleteAttribute);
+            $email = $this->render($this->field('email', $off + ['autocompleteAttribute' => ['x']]));
+            $this->assertSame('email', $email->autocompleteAttribute);
+            $addr = $this->render($this->field('address', $off + ['inputs' => $this->inputs(7, [9], [9 => '"><b>'])]));
+            $this->assertSame(['7.9' => null], $this->tokens($addr));
+        }
+    }
+
+    public function test_website_admin_token_still_sanitized(): void
+    {
+        $ok  = $this->render($this->field('website', ['enableAutocomplete' => true, 'autocompleteAttribute' => 'url']));
+        $bad = $this->render($this->field('website', ['enableAutocomplete' => true, 'autocompleteAttribute' => 'x" onfocus="y']));
+        $this->assertSame('url', $ok->autocompleteAttribute);
+        $this->assertSame('', $bad->autocompleteAttribute);
+    }
+
     public function test_admin_tel_and_off_kept_on_standard_phone(): void
     {
         $tel = $this->render($this->field('phone', ['phoneFormat' => 'standard', 'enableAutocomplete' => true, 'autocompleteAttribute' => 'tel']));
@@ -314,7 +335,7 @@ class GravityFormsAutocompleteTest extends TestCase
         $this->assertSame('email', $out[2]->autocompleteAttribute);
         $this->assertSame('tel-national', $out[3]->autocompleteAttribute);
         $this->assertSame(['14.1' => 'address-line1', '14.3' => 'address-level2'], $this->tokens($out[4]));
-        $this->assertSame('url', $out[5]->autocompleteAttribute);
+        $this->assertSame($fields[5], $out[5]);
 
         foreach ([9, 10, 11, 12, 13] as $i) {
             $this->assertSame($fields[ $i ], $out[ $i ], "field index {$i}");

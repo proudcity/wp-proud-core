@@ -1,3 +1,9 @@
+## 2026.12.03.1507
+
+- **Website fields no longer get an automatic autocomplete token** (wp-proudcity#3040). On forms like Sonoma form 162 the only website field is about someone else ("Artist's website"), so tagging it `url` invited autofill to put the visitor's own site there. Browsers keep no profile value for `url`, so nothing useful is lost. A token an admin sets by hand (Enable Autocomplete on) is still printed after the usual check.
+
+References: https://github.com/proudcity/wp-proudcity/issues/3040
+
 ## 2026.12.03.1329
 
 - **Masked phone fields get `tel-national` on forms built in the current form editor** (wp-proudcity#3040). The form editor saves Gravity Forms' default autocomplete values (`tel`, `email`, name parts) on every new field, even with Enable Autocomplete off. 2026.12.03.1255 treated those as values an admin chose, so a phone field like the Nominator phone on Sonoma form 162 kept `tel` and the `+1` bug. Stored values now count as an admin's choice only when Enable Autocomplete is on; otherwise the field gets the ProudCity tokens.

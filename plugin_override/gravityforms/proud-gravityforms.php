@@ -87,7 +87,10 @@ function proud_gform_autocomplete_tokens() {
         // With confirmation on, both the main input and ".2" take the token.
         'email'   => ['field' => 'email', 'all_inputs' => 'email'],
         'phone'   => ['field' => 'tel'],
-        'website' => ['field' => 'url'],
+        // No automatic token (wp-proudcity#3040): website fields are usually about
+        // someone else (an artist, a business), and browsers keep no profile value
+        // for "url". Kept in the map so admin-set tokens still go through resolve().
+        'website' => [],
     ];
 }
 
@@ -219,7 +222,7 @@ function proud_gform_autocomplete_field($field, $fill = true) {
         $tokens['field'] = 'tel-national';
     }
 
-    if (! $fill) {
+    if (! $fill || $tokens === []) {
         $tokens = [];
         // Autocomplete turned off by the admin, or nothing stored: leave GF's default.
         if (empty($field->enableAutocomplete) || ! proud_gform_autocomplete_has_stored($field)) {
@@ -270,8 +273,8 @@ function proud_gform_autocomplete_field($field, $fill = true) {
 /**
  * gform_pre_render: apply proud_gform_autocomplete_field() to the fields.
  *
- * Only the first field of each kind (name, email, phone, address, website) in
- * form order is filled with tokens (wp-proudcity#3040): later ones are usually
+ * Only the first field of each kind (name, email, phone, address) in form order
+ * is filled with tokens (website fields never are) (wp-proudcity#3040): later ones are usually
  * about someone else (an Artist section after a Nominator section), and WCAG
  * 1.3.5 only covers fields about the user. Later fields keep Gravity Forms'
  * default unless an admin set tokens. Hidden and administrative fields never
@@ -858,7 +861,7 @@ if (class_exists('GFCommon')) {
 
         add_filter('gform_field_content', __NAMESPACE__ . '\\gf_remove_aria_required', 999, 5);
 
-        // Print autocomplete attributes on name/email/phone/address/website (WCAG 1.3.5).
+        // Print autocomplete attributes on name/email/phone/address (WCAG 1.3.5); website only when admin-set.
         // Late priority so fields added by other gform_pre_render callbacks are covered.
         add_filter('gform_pre_render', __NAMESPACE__ . '\\proud_gform_autocomplete_pre_render', 50);
 
