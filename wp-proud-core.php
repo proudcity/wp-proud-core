@@ -3,7 +3,7 @@
 Plugin Name:        Proud Core
 Plugin URI:         http://getproudcity.com
 Description:        ProudCity distribution
-Version:            2026.12.03.1507
+Version:            2026.12.07.0749
 Author:             ProudCity
 Author URI:         http://getproudcity.com
 
@@ -55,7 +55,6 @@ require_once plugin_dir_path(__FILE__) . 'modules/notification-shut-down.php';
 require_once plugin_dir_path(__FILE__) . 'modules/filetoweb-widget-disable.php';
 require_once plugin_dir_path(__FILE__) . 'modules/events-manager-recurrence-slug.php';
 require_once plugin_dir_path(__FILE__) . 'modules/events-manager-ical-scope.php';
-require_once plugin_dir_path(__FILE__) . 'modules/media-gallery-ids.php';
 require_once plugin_dir_path(__FILE__) . 'modules/proud-html-preview/proud-html-preview.php';
 
 

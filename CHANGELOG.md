@@ -1,3 +1,9 @@
+## 2026.12.07.0749
+
+- **Removed the Media Gallery workaround now that WP Media Folder fixed it upstream** (wp-proudcity#3033). The `shortcode_atts_gallery` filter (`modules/media-gallery-ids.php`, added in 2026.11.19.1714) joined array `include`/`exclude` IDs into a string because WP Media Folder 6.3.0 cast `include` to a string and dropped the images. WPMF 6.3.1 fixed it: `sanitizeGalleryAttributes()` now checks `is_array()` and implodes before it explodes. Confirmed in the 6.3.2 source (the version we run) and on beta, where page 8717's gallery showed 5 of 5 images with the filter removed. The module, its test (`tests/MediaGalleryIdsTest.php`) and their `require_once` lines are gone. No change for sites.
+
+References: https://github.com/proudcity/wp-proudcity/issues/3033
+
 ## 2026.12.03.1507
 
 - **Website fields no longer get an automatic autocomplete token** (wp-proudcity#3040). On forms like Sonoma form 162 the only website field is about someone else ("Artist's website"), so tagging it `url` invited autofill to put the visitor's own site there. Browsers keep no profile value for `url`, so nothing useful is lost. A token an admin sets by hand (Enable Autocomplete on) is still printed after the usual check.
