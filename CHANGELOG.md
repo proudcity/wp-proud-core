@@ -1,3 +1,13 @@
+## 2026.12.10.0641
+
+- **Remote-video thumbnails added in WP Media Folder now reach Google Cloud Storage** (wp-proudcity#3046). WPMF's `WpmfHelper::doCreateVideo()` writes the thumbnail under its raw name, then `sanitize_file_name()` adds our cache-busting hash to the name WordPress records. WP-Stateless looks for the recorded name, finds no file, uploads nothing, and the thumbnail 404s. Since cache-busting went fleet-wide on 2026-10-22, about half of first remote-video adds hit it.
+  - A guard on `add_attachment` (`plugin_override/wp-media-folder/proud-wp-media-folder.php`) moves the raw file to the recorded name before Stateless looks for it. It handles a hash suffix or prefix, empty titles and non-ASCII titles.
+  - If another attachment already records the raw name, the file is copied instead of moved.
+  - It only touches files inside `wpmf_remote_video` and never fetches anything.
+  - Temporary: remove it once JoomUnited fixes the bug upstream (ticket 19251).
+
+References: https://github.com/proudcity/wp-proudcity/issues/3046
+
 ## 2026.12.07.0749
 
 - **Removed the Media Gallery workaround now that WP Media Folder fixed it upstream** (wp-proudcity#3033). The `shortcode_atts_gallery` filter (`modules/media-gallery-ids.php`, added in 2026.11.19.1714) joined array `include`/`exclude` IDs into a string because WP Media Folder 6.3.0 cast `include` to a string and dropped the images. WPMF 6.3.1 fixed it: `sanitizeGalleryAttributes()` now checks `is_array()` and implodes before it explodes. Confirmed in the 6.3.2 source (the version we run) and on beta, where page 8717's gallery showed 5 of 5 images with the filter removed. The module, its test (`tests/MediaGalleryIdsTest.php`) and their `require_once` lines are gone. No change for sites.

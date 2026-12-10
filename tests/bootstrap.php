@@ -114,6 +114,10 @@ require_once __DIR__ . '/../modules/proud-widget/widgets/document/document-widge
 // registers the stateless_skip_cache_busting filter (add_filter is stubbed).
 require_once __DIR__ . '/../plugin_override/wp-stateless/proud-wp-stateless.php';
 
+// proud-wp-media-folder.php defines the remote-video filename guard (#3046) and
+// registers it on add_attachment (add_action is stubbed).
+require_once __DIR__ . '/../plugin_override/wp-media-folder/proud-wp-media-folder.php';
+
 // proud-duplicate-post.php defines the Bold Timeline Duplicate Post helpers and
 // registers their filters/actions (add_filter/add_action are stubbed).
 require_once __DIR__ . '/../plugin_override/duplicate-post/proud-duplicate-post.php';
