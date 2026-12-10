@@ -1,3 +1,11 @@
+## 2026.12.10.0943
+
+- **Oversized images are rejected before upload, and uploads with no Google Cloud Storage copy are logged** (wp-proudcity#3047).
+  - GD can't decode very large images inside the PHP memory limit. The upload fataled, the editor's automatic retry landed on a different pod with no local file, and the attachment ended up with no GCS copy and a dead file. `proudcity_reject_oversized_images()` (`plugin_override/wp-stateless/proud-wp-stateless.php`) now checks the image header on `wp_handle_upload_prefilter` and `wp_handle_sideload_prefilter` and shows a plain-text "resize and try again" message instead. No attachment row is created. The cap is 25 megapixels, changeable with the `proudcity_max_upload_megapixels` filter (0 disables it). It is skipped when the Imagick editor is active.
+  - New: `proudcity_log_attachment_without_gcs_copy()` writes one `proud-stateless: attachment <id> has no GCS copy after upload (file=..., pod=...)` line to the error log when an attachment created in the last 10 minutes finishes with an empty WP-Stateless `name`. It shows up in Cloud Logging next to PHP fatals. No alerting, no user-facing change.
+
+References: https://github.com/proudcity/wp-proudcity/issues/3047
+
 ## 2026.12.10.0641
 
 - **Remote-video thumbnails added in WP Media Folder now reach Google Cloud Storage** (wp-proudcity#3046). WPMF's `WpmfHelper::doCreateVideo()` writes the thumbnail under its raw name, then `sanitize_file_name()` adds our cache-busting hash to the name WordPress records. WP-Stateless looks for the recorded name, finds no file, uploads nothing, and the thumbnail 404s. Since cache-busting went fleet-wide on 2026-10-22, about half of first remote-video adds hit it.

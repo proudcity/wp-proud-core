@@ -160,3 +160,134 @@ function proudcity_stateless_suffix_cache_bust( $return, $filename ) {
     return $minted;
 }
 add_filter( 'stateless_skip_cache_busting', 'proudcity_stateless_suffix_cache_bust', 10, 2 );
+
+/**
+ * Whether the active image editor is Imagick.
+ *
+ * Imagick decodes outside PHP's memory_limit, so the pixel cap below only
+ * exists to protect GD. Split out so tests can drive it.
+ *
+ * @return bool
+ */
+function proudcity_upload_guard_uses_imagick() {
+    if ( ! function_exists( '_wp_image_editor_choose' ) ) {
+        return false;
+    }
+    return 'WP_Image_Editor_Imagick' === _wp_image_editor_choose();
+}
+
+/**
+ * Reject images GD can't decode inside the PHP memory limit, before WordPress
+ * creates an attachment row (wp-proudcity#3047).
+ *
+ * GD decodes the full bitmap (about 4 bytes per pixel plus working copies) and
+ * wp_raise_memory_limit( 'image' ) stops at 256M, so the file size on disk is
+ * irrelevant; only the pixel count matters. If it fatals mid-request the
+ * editor's automatic retry lands on another pod, which has no local file, and
+ * the attachment ends up with no GCS copy. Rejecting here leaves no row and no
+ * retry.
+ *
+ * The cap is in megapixels and can be changed with the
+ * `proudcity_max_upload_megapixels` filter (0 disables it).
+ *
+ * @param array $file Upload array from $_FILES (name, type, tmp_name, error, size).
+ * @return array Same array; 'error' is set to a plain-text message when over the cap.
+ */
+function proudcity_reject_oversized_images( $file ) {
+    if ( ! is_array( $file ) || ! empty( $file['error'] ) || empty( $file['tmp_name'] ) ) {
+        return $file;
+    }
+
+    if ( proudcity_upload_guard_uses_imagick() ) {
+        return $file;
+    }
+
+    $max_mp = (int) apply_filters( 'proudcity_max_upload_megapixels', 25 );
+    if ( $max_mp < 1 ) {
+        return $file;
+    }
+
+    // Reads only the image header. False for anything that isn't an image.
+    $size = wp_getimagesize( $file['tmp_name'] );
+    if ( ! is_array( $size ) || empty( $size[0] ) || empty( $size[1] ) ) {
+        return $file;
+    }
+
+    $gd_types = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif' );
+    if ( empty( $size['mime'] ) || ! in_array( $size['mime'], $gd_types, true ) ) {
+        return $file;
+    }
+
+    $width  = (int) $size[0];
+    $height = (int) $size[1];
+    $pixels = $width * $height;
+
+    if ( $pixels > $max_mp * 1000000 ) {
+        $file['error'] = sprintf(
+            'This image is %1$d x %2$d pixels (%3$d megapixels). The largest we can process is %4$d megapixels. Resize it (for example to 5000 pixels on the long side) and upload again.',
+            $width,
+            $height,
+            (int) round( $pixels / 1000000 ),
+            $max_mp
+        );
+    }
+
+    return $file;
+}
+add_filter( 'wp_handle_upload_prefilter', 'proudcity_reject_oversized_images' );
+add_filter( 'wp_handle_sideload_prefilter', 'proudcity_reject_oversized_images' );
+
+/**
+ * Log one line when a freshly uploaded attachment finishes with no GCS copy
+ * (wp-proudcity#3047).
+ *
+ * WP-Stateless keeps upload errors in a private in-memory array, so a failed
+ * upload (for example the wrong-pod retry, or a Google Cloud outage) is
+ * otherwise invisible until a fleet sweep. Runs after Stateless' own
+ * wp_update_attachment_metadata handler (priority 999). The line lands in
+ * Cloud Logging next to the PHP fatals. Only attachments created in the last
+ * 10 minutes are checked, and each is logged at most once per request.
+ *
+ * @param array $data          Attachment metadata (returned unchanged).
+ * @param int   $attachment_id Attachment ID.
+ * @return array
+ */
+function proudcity_log_attachment_without_gcs_copy( $data, $attachment_id = 0 ) {
+    static $logged = array();
+
+    $attachment_id = absint( $attachment_id );
+    if ( ! $attachment_id || isset( $logged[ $attachment_id ] ) ) {
+        return $data;
+    }
+
+    // No Stateless, nothing to report.
+    if ( ! has_filter( 'wp_stateless_get_file' ) ) {
+        return $data;
+    }
+
+    $created = strtotime( (string) get_post_field( 'post_date_gmt', $attachment_id ) . ' UTC' );
+    if ( ! $created || ( time() - $created ) > 600 ) {
+        return $data;
+    }
+
+    $file = get_post_meta( $attachment_id, '_wp_attached_file', true );
+    if ( ! is_string( $file ) || '' === $file ) {
+        return $data;
+    }
+
+    $cloud = apply_filters( 'wp_stateless_get_file', array(), $attachment_id );
+    if ( is_array( $cloud ) && ! empty( $cloud['name'] ) ) {
+        return $data;
+    }
+
+    $logged[ $attachment_id ] = true;
+    error_log( sprintf( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+        'proud-stateless: attachment %d has no GCS copy after upload (file=%s, pod=%s)',
+        $attachment_id,
+        preg_replace( '/[\x00-\x1F\x7F]/', '', $file ),
+        (string) gethostname()
+    ) );
+
+    return $data;
+}
+add_filter( 'wp_update_attachment_metadata', 'proudcity_log_attachment_without_gcs_copy', 1000, 2 );
