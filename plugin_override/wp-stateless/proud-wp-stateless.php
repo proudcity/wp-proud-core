@@ -224,10 +224,10 @@ function proudcity_reject_oversized_images( $file ) {
 
     if ( $pixels > $max_mp * 1000000 ) {
         $file['error'] = sprintf(
-            'This image is %1$d x %2$d pixels (%3$d megapixels). The largest we can process is %4$d megapixels. Resize it (for example to 5000 pixels on the long side) and upload again.',
+            'This image is %1$d by %2$d pixels (%3$d megapixels). The largest we can process is %4$d megapixels. Resize it (for example to 5000 pixels on the long side) and upload again.',
             $width,
             $height,
-            (int) round( $pixels / 1000000 ),
+            (int) ceil( $pixels / 1000000 ),
             $max_mp
         );
     }

@@ -52,7 +52,7 @@ class StatelessUploadGuardTest extends TestCase
         $result = proudcity_reject_oversized_images( $this->upload() );
 
         $this->assertSame(
-            'This image is 9000 x 6000 pixels (54 megapixels). The largest we can process is 25 megapixels. Resize it (for example to 5000 pixels on the long side) and upload again.',
+            'This image is 9000 by 6000 pixels (54 megapixels). The largest we can process is 25 megapixels. Resize it (for example to 5000 pixels on the long side) and upload again.',
             $result['error']
         );
         $this->assertSame( strip_tags( $result['error'] ), $result['error'], 'No HTML in message.' );
@@ -74,6 +74,15 @@ class StatelessUploadGuardTest extends TestCase
         $result = proudcity_reject_oversized_images( $this->upload() );
 
         $this->assertSame( 0, $result['error'] );
+    }
+
+    public function test_image_just_over_cap_reports_more_than_the_cap(): void
+    {
+        $this->imageSize( 5001, 5000 );
+
+        $result = proudcity_reject_oversized_images( $this->upload() );
+
+        $this->assertStringContainsString( '(26 megapixels)', $result['error'] );
     }
 
     public function test_non_image_passes_through(): void
