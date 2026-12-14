@@ -871,6 +871,11 @@ if (class_exists('GFCommon')) {
         // after Next on non-AJAX forms. Turn the page query arg off (wp-proudcity#3026).
         add_filter('gform_disable_page_query_arg', '__return_true');
 
+        // Mobile Go/Return in a text input submits the whole form early. Guard it in JS
+        // and flag forms that opt out (wp-proudcity#3041).
+        add_action('gform_enqueue_scripts', __NAMESPACE__ . '\\proud_gform_enter_enqueue', 100);
+        add_filter('gform_form_tag', __NAMESPACE__ . '\\proud_gform_enter_form_tag', 10, 2);
+
         add_filter('gform_add_field_buttons', __NAMESPACE__ . '\\proud_remove_gf_post_fields', 10, 1);
         add_filter('gform_disable_post_creation', '__return_true'); // stops all post creation
 
@@ -1332,6 +1337,52 @@ if (class_exists('GFCommon')) {
     {
         wp_deregister_style('gforms_datepicker_css');
         wp_dequeue_style('gforms_datepicker_css');
+    }
+
+    /**
+     * Enqueues the Enter-key guard (js/proud-gform-enter.js) on pages that render a GF form.
+     */
+    function proud_gform_enter_enqueue()
+    {
+        // gform_enqueue_scripts runs once per form on the page; localize only once.
+        if (wp_script_is('proud-gform-enter', 'enqueued')) {
+            return;
+        }
+
+        $path = plugin_dir_path(__FILE__) . 'js/proud-gform-enter.js';
+
+        wp_enqueue_script(
+            'proud-gform-enter',
+            plugin_dir_url(__FILE__) . 'js/proud-gform-enter.js',
+            [],
+            file_exists($path) ? filemtime($path) : null,
+            true
+        );
+
+        wp_localize_script('proud-gform-enter', 'proudGformEnter', [
+            /* translators: %d: number of empty required fields left on the page */
+            'one'   => __('%d required field left', 'wp-proud-core'),
+            /* translators: %d: number of empty required fields left on the page */
+            'other' => __('%d required fields left', 'wp-proud-core'),
+        ]);
+    }
+
+    /**
+     * Marks forms that opt out of the Enter-key guard so the global script skips them.
+     *
+     * Return false from the proud_gform_enter_guard filter to turn the guard off for a form.
+     *
+     * @param string $form_tag The opening <form> tag.
+     * @param array  $form     The form being rendered.
+     * @return string
+     */
+    function proud_gform_enter_form_tag($form_tag, $form)
+    {
+        if (apply_filters('proud_gform_enter_guard', true, $form)) {
+            return $form_tag;
+        }
+
+        return preg_replace('/<form\b/i', '<form data-proud-enter-guard="off"', $form_tag, 1);
     }
 
     function gform_admin_css_dequeue()

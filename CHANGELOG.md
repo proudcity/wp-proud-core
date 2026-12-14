@@ -1,3 +1,15 @@
+## 2026.12.14.0728
+
+- **Pressing Go/Return on a mobile keyboard no longer submits a Gravity Forms form early** (wp-proudcity#3041). GF has no Enter handler, so Enter in any text input submitted the whole form and people lost half-filled forms. A new script (`plugin_override/gravityforms/js/proud-gform-enter.js`) catches Enter in text inputs. If a required field on the current page is empty, it moves focus to the first one and announces "N required fields left" in a polite live region. If the page is complete it clicks that page's Next button, and on the last page it lets the normal submit happen. Enter never submits from a middle page, even when conditional logic hides its Next button.
+  - The script also sets `enterkeyhint` on text inputs (`next` while the page has empty required fields or is not the last page, `send` once the last page is complete) so the keyboard key matches what Enter will do.
+  - Enter is left to comboboxes and Enhanced UI (Chosen/Select2) whenever they use it, so picking an option with Enter still works. Enter in a closed Chosen box gets the same required-field check as a text input. A required Enhanced UI dropdown with nothing picked counts as empty, and focus goes to its search box. The "N required fields left" message is announced about 300 ms after focus moves, and is cleared after about 6 seconds or when the person types.
+  - Enhanced UI (Chosen) search boxes now have an accessible name. Chosen 1.8.7, which ships with Gravity Forms, renders its search input with no label, so screen readers announced "edit text, blank" (WCAG 4.1.2). The script points the input's `aria-labelledby` at the field's `<label>`, so it reads as, for example, "Department (Required)". Single selects also read the current choice ("Department (Required) Parks"). Chosen still exposes no combobox role or expanded state; that predates this change. This runs on every form, including ones that turn the Enter guard off, and again on `chosen:ready` and after AJAX re-renders.
+  - It reads the `.gfield_contains_required` markup, not `aria-required`, because `gf_remove_aria_required()` strips that attribute. Fields hidden by conditional logic are ignored.
+  - Turn it off for one form by returning false from the `proud_gform_enter_guard` filter (args: `$enabled`, `$form`). That adds `data-proud-enter-guard="off"` to the form tag and the script skips it.
+  - Recovering already-lost form data is not part of this change (wp-proudcity#3044).
+
+References: https://github.com/proudcity/wp-proudcity/issues/3041
+
 ## 2026.12.10.0943
 
 - **Oversized images are rejected before upload, and uploads with no Google Cloud Storage copy are logged** (wp-proudcity#3047).
