@@ -1,3 +1,9 @@
+## 2026.12.14.0851
+
+- **The mobile keyboard's Enter key label is right on forms Gravity Forms reveals after page load** (wp-proudcity#3041). On GF 3.2.3.1 the load-time pass in `proud-gform-enter.js` could run before the fields were visible, so it found no empty required fields and set `enterkeyhint="send"` on every input. The Enter guard itself still worked. The script now recomputes the hint on `focusin`, before the on-screen keyboard reads it. Found on the williamsnd.com canary.
+
+References: https://github.com/proudcity/wp-proudcity/issues/3041
+
 ## 2026.12.14.0728
 
 - **Pressing Go/Return on a mobile keyboard no longer submits a Gravity Forms form early** (wp-proudcity#3041). GF has no Enter handler, so Enter in any text input submitted the whole form and people lost half-filled forms. A new script (`plugin_override/gravityforms/js/proud-gform-enter.js`) catches Enter in text inputs. If a required field on the current page is empty, it moves focus to the first one and announces "N required fields left" in a polite live region. If the page is complete it clicks that page's Next button, and on the last page it lets the normal submit happen. Enter never submits from a middle page, even when conditional logic hides its Next button.

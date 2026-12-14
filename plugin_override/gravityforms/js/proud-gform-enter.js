@@ -355,6 +355,15 @@
 
   document.addEventListener('input', onChange);
   document.addEventListener('change', onChange);
+  // GF 3.2 can reveal fields after our load-time pass, so recompute when a field gets focus,
+  // before the on-screen keyboard reads enterkeyhint.
+  document.addEventListener('focusin', function (e) {
+    var form = e.target && e.target.closest ? guardedForm(e.target) : null;
+
+    if (form && isTextInput(e.target)) {
+      updateHints(form);
+    }
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', updateAllHints);
