@@ -45,7 +45,70 @@ class ProudEventsFeed
         add_action('init', array($this, 'addEventsFeed'));
         // Priority 1: Disable Comments 403s every comment feed at priority 9.
         add_action('template_redirect', array($this, 'redirectEventsPageFeed'), 1);
+        add_action('wp_head', array($this, 'printEventsFeedLink'));
     } // init
+
+    /**
+     * The ID of the page that lists events
+     *
+     * The Events Manager events page when one is set, otherwise the page
+     * at the path "events". Many sites (sanrafael.gov among them) never
+     * set dbem_events_page.
+     *
+     * @since 2026.12.15
+     * @return int Page ID, or 0 when there is none.
+     */
+    private function getEventsPageId()
+    {
+        $events_page_id = (int) get_option('dbem_events_page');
+
+        if ($events_page_id < 1) {
+            $events_page = get_page_by_path('events');
+            $events_page_id = $events_page ? (int) $events_page->ID : 0;
+        }
+
+        return $events_page_id;
+    }
+
+    /**
+     * True when the current request is for the events page
+     *
+     * @since 2026.12.15
+     * @return bool
+     */
+    private function isEventsPage()
+    {
+        if (! is_page()) {
+            return false;
+        }
+
+        $page_id = get_queried_object_id();
+
+        return $page_id > 0 && $page_id === $this->getEventsPageId();
+    }
+
+    /**
+     * Prints the RSS autodiscovery link on the events page
+     *
+     * Lets feed readers find /feed/eventsfeed/ from the events page URL.
+     * The title uses the site name, not dbem_rss_main_title, which still
+     * holds template text on many sites (pc-dev-issues#571).
+     *
+     * @since 2026.12.15
+     * @see https://github.com/proudcity/pc-dev-issues/issues/569
+     */
+    public function printEventsFeedLink()
+    {
+        if (is_feed() || ! $this->isEventsPage()) {
+            return;
+        }
+
+        printf(
+            '<link rel="alternate" type="application/rss+xml" title="%s" href="%s" />' . "\n",
+            esc_attr(sprintf('%s Events', get_bloginfo('name'))),
+            esc_url(get_feed_link('eventsfeed'))
+        );
+    }
 
     /**
      * Sends /events/feed/ to the events feed
@@ -61,19 +124,7 @@ class ProudEventsFeed
      */
     public function redirectEventsPageFeed()
     {
-        if (! is_comment_feed() || ! is_page()) {
-            return;
-        }
-
-        $page_id = get_queried_object_id();
-        $events_page_id = (int) get_option('dbem_events_page');
-
-        if ($events_page_id < 1) {
-            $events_page = get_page_by_path('events');
-            $events_page_id = $events_page ? (int) $events_page->ID : 0;
-        }
-
-        if ($page_id < 1 || $page_id !== $events_page_id) {
+        if (! is_comment_feed() || ! $this->isEventsPage()) {
             return;
         }
 

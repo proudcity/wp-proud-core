@@ -1,3 +1,9 @@
+## 2026.12.15.0705
+
+- **The Events page now advertises the events RSS feed** (pc-dev-issues#569). `ProudEventsFeed::printEventsFeedLink()` prints `<link rel="alternate" type="application/rss+xml">` in `wp_head` on the events page, pointing at `/feed/eventsfeed/`, so feed readers find the feed when given the events page URL. The title is "<site name> Events". It doesn't use `dbem_rss_main_title`, which still holds template text on many sites (pc-dev-issues#571). The events-page lookup used by the `/events/feed/` redirect moved into shared helpers (`getEventsPageId()`, `isEventsPage()`); the redirect's behavior is unchanged.
+
+References: https://github.com/proudcity/pc-dev-issues/issues/569
+
 ## 2026.12.15.0700
 
 - **`/events/feed/` now redirects to the events RSS feed** (pc-dev-issues#569). The Events page is a regular page, so `/events/feed/` was that page's comments feed, and Disable Comments answered it with a 403 "Comments are closed." It is the URL people guess for an events feed. `ProudEventsFeed::redirectEventsPageFeed()` now sends a 301 to `/feed/eventsfeed/` for the comment feed of the Events Manager events page (`dbem_events_page`), or of the page at `events` when that option isn't set. It hooks `template_redirect` at priority 1 so it runs before Disable Comments (priority 9). Other pages' comment feeds still get the 403.
