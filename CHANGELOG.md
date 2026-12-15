@@ -1,3 +1,9 @@
+## 2026.12.15.0716
+
+- **Card teasers escape the post title on the default image** (pc-dev-issues#570, CVE-2026-145346 class). `modules/proud-teasers/templates/teaser-cards.php` printed `$post->post_title` raw into the default image's `title` attribute. A Content list widget set to Events + Card view would run a guest event named `x" onmouseover="..."` (guest submissions keep quotes in plain text). The title is now `esc_attr()`ed, the image gets a matching `alt`, and `src` is `esc_url()`ed.
+
+References: https://github.com/proudcity/pc-dev-issues/issues/570
+
 ## 2026.12.15.0705
 
 - **The Events page now advertises the events RSS feed** (pc-dev-issues#569). `ProudEventsFeed::printEventsFeedLink()` prints `<link rel="alternate" type="application/rss+xml">` in `wp_head` on the events page, pointing at `/feed/eventsfeed/`, so feed readers find the feed when given the events page URL. The title is "<site name> Events". It doesn't use `dbem_rss_main_title`, which still holds template text on many sites (pc-dev-issues#571). The events-page lookup used by the `/events/feed/` redirect moved into shared helpers (`getEventsPageId()`, `isEventsPage()`); the redirect's behavior is unchanged.
