@@ -1,3 +1,9 @@
+## 2026.12.15.0700
+
+- **`/events/feed/` now redirects to the events RSS feed** (pc-dev-issues#569). The Events page is a regular page, so `/events/feed/` was that page's comments feed, and Disable Comments answered it with a 403 "Comments are closed." It is the URL people guess for an events feed. `ProudEventsFeed::redirectEventsPageFeed()` now sends a 301 to `/feed/eventsfeed/` for the comment feed of the Events Manager events page (`dbem_events_page`), or of the page at `events` when that option isn't set. It hooks `template_redirect` at priority 1 so it runs before Disable Comments (priority 9). Other pages' comment feeds still get the 403.
+
+References: https://github.com/proudcity/pc-dev-issues/issues/569
+
 ## 2026.12.14.0851
 
 - **The mobile keyboard's Enter key label is right on forms Gravity Forms reveals after page load** (wp-proudcity#3041). On GF 3.2.3.1 the load-time pass in `proud-gform-enter.js` could run before the fields were visible, so it found no empty required fields and set `enterkeyhint="send"` on every input. The Enter guard itself still worked. The script now recomputes the hint on `focusin`, before the on-screen keyboard reads it. Found on the williamsnd.com canary.

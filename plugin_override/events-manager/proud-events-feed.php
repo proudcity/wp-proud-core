@@ -43,7 +43,43 @@ class ProudEventsFeed
     public function init()
     {
         add_action('init', array($this, 'addEventsFeed'));
+        // Priority 1: Disable Comments 403s every comment feed at priority 9.
+        add_action('template_redirect', array($this, 'redirectEventsPageFeed'), 1);
     } // init
+
+    /**
+     * Sends /events/feed/ to the events feed
+     *
+     * The Events page is a regular page, so /events/feed/ is that page's
+     * comments feed, which Disable Comments answers with a 403. People
+     * guess that URL for the events RSS feed, so 301 it to
+     * /feed/eventsfeed/. Matches the Events Manager events page when one
+     * is set, otherwise the page at the path "events".
+     *
+     * @since 2026.12.15
+     * @see https://github.com/proudcity/pc-dev-issues/issues/569
+     */
+    public function redirectEventsPageFeed()
+    {
+        if (! is_comment_feed() || ! is_page()) {
+            return;
+        }
+
+        $page_id = get_queried_object_id();
+        $events_page_id = (int) get_option('dbem_events_page');
+
+        if ($events_page_id < 1) {
+            $events_page = get_page_by_path('events');
+            $events_page_id = $events_page ? (int) $events_page->ID : 0;
+        }
+
+        if ($page_id < 1 || $page_id !== $events_page_id) {
+            return;
+        }
+
+        wp_safe_redirect(get_feed_link('eventsfeed'), 301);
+        exit;
+    }
 
     /**
      * Renders the events feed
