@@ -34,7 +34,7 @@ class ProudShortcodeTest extends TestCase
 
         global $wp_widget_factory;
         $wp_widget_factory = new stdClass();
-        $wp_widget_factory->widgets = ['SearchBox' => new stdClass()];
+        $wp_widget_factory->widgets = ['SearchBox' => new stdClass(), 'ProudEmbed' => new stdClass()];
     }
 
     protected function tearDown(): void
@@ -66,7 +66,7 @@ class ProudShortcodeTest extends TestCase
     {
         Functions\expect('the_widget')
             ->once()
-            ->with('SearchBox', ['widget_name' => 'SearchBox'], ['widget_id' => 'arbitrary-instance-searchbox'])
+            ->with('SearchBox', [], ['widget_id' => 'arbitrary-instance-searchbox'])
             ->andReturnUsing(function () {
                 echo '<form>search</form>';
             });
@@ -126,5 +126,68 @@ class ProudShortcodeTest extends TestCase
         Functions\expect('the_widget')->never();
 
         $this->assertStringContainsString('Widget class not found', $this->runWithoutWarnings([]));
+    }
+
+    public function test_ampersand_entities_are_decoded_in_the_instance(): void
+    {
+        Functions\expect('the_widget')
+            ->once()
+            ->with('SearchBox', ['placeholder' => 'a&b'], ['widget_id' => 'arbitrary-instance-searchbox']);
+
+        $this->runWithoutWarnings(['widget_name' => 'SearchBox', 'placeholder' => 'a&amp;b']);
+    }
+
+    public function test_undeclared_and_positional_keys_are_dropped(): void
+    {
+        global $wp_widget_factory;
+        $widget = new stdClass();
+        $widget->settings = ['title' => [], 'placeholder' => []];
+        $wp_widget_factory->widgets['SearchBox'] = $widget;
+
+        Functions\expect('the_widget')
+            ->once()
+            ->with('SearchBox', ['placeholder' => 'hi'], ['widget_id' => 'arbitrary-instance-searchbox']);
+
+        $this->runWithoutWarnings([
+            'widget_name' => 'SearchBox',
+            'placeholder' => 'hi',
+            'evil'        => 'x',
+            0             => 'positional',
+        ]);
+    }
+
+    public function test_registered_but_not_allowed_widget_is_empty_for_visitors(): void
+    {
+        Functions\when('current_user_can')->justReturn(false);
+        Functions\expect('the_widget')->never();
+
+        $this->assertSame('', $this->runWithoutWarnings(['widget_name' => 'ProudEmbed', 'text' => 'hi']));
+    }
+
+    public function test_registered_but_not_allowed_widget_shows_message_to_editors(): void
+    {
+        Functions\when('current_user_can')->alias(fn($cap) => 'edit_posts' === $cap);
+        Functions\expect('the_widget')->never();
+
+        $out = $this->runWithoutWarnings(['widget_name' => 'ProudEmbed']);
+
+        $this->assertStringContainsString('<strong>ProudEmbed</strong>', $out);
+        $this->assertStringContainsString("can't be used in the [widget] shortcode", $out);
+        $this->assertStringNotContainsString('Widget class not found', $out);
+    }
+
+    public function test_allowed_filter_can_add_a_widget(): void
+    {
+        Functions\when('apply_filters')->alias(
+            fn($tag, $value) => 'proud_widget_shortcode_allowed' === $tag ? array_merge($value, ['ProudEmbed']) : $value
+        );
+        Functions\expect('the_widget')
+            ->once()
+            ->with('ProudEmbed', ['text' => 'hi'], ['widget_id' => 'arbitrary-instance-proudembed'])
+            ->andReturnUsing(function () {
+                echo 'embed';
+            });
+
+        $this->assertSame('embed', $this->runWithoutWarnings(['widget_name' => 'ProudEmbed', 'text' => 'hi']));
     }
 }

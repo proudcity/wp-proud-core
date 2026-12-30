@@ -37,6 +37,15 @@ require_once plugin_dir_path(__FILE__) . 'widgets/hr/hr.class.php';
 
 /**
  * Converts shortcode into widget if its a proud widget
+ *
+ * Only widgets allowed by the `proud_widget_shortcode_allowed` filter render
+ * here (default: SearchBox). The shortcode runs for whoever views the page, so
+ * there is no reliable author to check capabilities against, and kses on save
+ * doesn't stop attribute breakout in a widget that prints a value raw.
+ *
+ * Allowed widgets with an empty or non-array `settings` receive every
+ * string-keyed attribute. Anyone extending the filter must check that widget's
+ * output escaping first.
  */
 function proud_shortcode($atts)
 {
@@ -50,8 +59,25 @@ function proud_shortcode($atts)
     $widget_name = esc_html($widget_name);
 
     if (!empty($widget_name) && isset($wp_widget_factory->widgets[$widget_name])) {
-        // Try to get instance info
-        $instance = !empty($atts) ? str_ireplace("&amp;", '&', $atts) : [];
+        $allowed = (array) apply_filters('proud_widget_shortcode_allowed', ['SearchBox']);
+
+        if (!in_array($widget_name, $allowed, true)) {
+            // Registered but not allowed: only editors are told, visitors see nothing.
+            if (current_user_can('edit_posts')) {
+                return '<p>' . sprintf(__("%s can't be used in the [widget] shortcode."), '<strong>' . $widget_name . '</strong>') . '</p>';
+            }
+            return '';
+        }
+
+        // Only pass the widget's own settings: no widget_name, no positional keys.
+        $instance = is_array($atts) ? $atts : [];
+        unset($instance['widget_name']);
+        $instance = array_filter($instance, 'is_string', ARRAY_FILTER_USE_KEY);
+        $declared = $wp_widget_factory->widgets[$widget_name]->settings ?? [];
+        if (!empty($declared) && is_array($declared)) {
+            $instance = array_intersect_key($instance, $declared);
+        }
+        $instance = str_ireplace("&amp;", '&', $instance);
         ob_start();
         // Print widget
         the_widget($widget_name, $instance, array('widget_id' => 'arbitrary-instance-' . strtolower($widget_name)));
