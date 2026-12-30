@@ -1,3 +1,9 @@
+## 2026.12.30.0948
+
+- **`[widget]` shortcode no longer warns on unknown widget names** (wp-proudcity#3057). `proud_shortcode()` read `$wp_widget_factory->widgets[$widget_name]` without checking the key, so a name WordPress couldn't match logged "Undefined array key" on every render. Santa Ana Zoo's homepage slideshow had `[widget widget_name="SearchBox"]` in each slide's link URL; `esc_link_url()` turns the quotes into `&quot;`, so the name came through as `&quot;SearchBox&quot;` (5 warnings per uncached render). The lookup is now an `isset()` check. An unknown or empty name renders nothing for visitors and the existing "Widget class not found" message only for users who can `edit_posts`. The old `is_a(..., 'ProudWidget')` check never matched the namespaced class and is removed. Registered widgets render exactly as before. Names are not entity-decoded, on purpose: decoding would put the widget's HTML into an `href`.
+
+References: https://github.com/proudcity/wp-proudcity/issues/3057
+
 ## 2026.12.15.0716
 
 - **Card teasers escape the post title on the default image** (pc-dev-issues#570, CVE-2026-145346 class). `modules/proud-teasers/templates/teaser-cards.php` printed `$post->post_title` raw into the default image's `title` attribute. A Content list widget set to Events + Card view would run a guest event named `x" onmouseover="..."` (guest submissions keep quotes in plain text). The title is now `esc_attr()`ed, the image gets a matching `alt`, and `src` is `esc_url()`ed.

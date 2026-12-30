@@ -207,6 +207,9 @@ namespace {
     if (!function_exists('__')) {
         function __($text, $domain = '') { return $text; }
     }
+    if (!function_exists('add_shortcode')) {
+        function add_shortcode() {}
+    }
     if (!function_exists('add_rewrite_rule')) {
         function add_rewrite_rule() {}
     }

@@ -49,7 +49,7 @@ function proud_shortcode($atts)
 
     $widget_name = esc_html($widget_name);
 
-    if (!is_a($wp_widget_factory->widgets[$widget_name], 'ProudWidget')) {
+    if (!empty($widget_name) && isset($wp_widget_factory->widgets[$widget_name])) {
         // Try to get instance info
         $instance = !empty($atts) ? str_ireplace("&amp;", '&', $atts) : [];
         ob_start();
@@ -58,9 +58,14 @@ function proud_shortcode($atts)
         $output = ob_get_contents();
         ob_end_clean();
         return $output;
-    } else {
+    }
+
+    // Unknown widget: only editors are told, visitors see nothing.
+    if (current_user_can('edit_posts')) {
         return '<p>' . sprintf(__("%s: Widget class not found. Make sure this widget exists and the class name is correct"), '<strong>' . $widget_name . '</strong>') . '</p>';
     }
+
+    return '';
 }
 
 // Add shortcode
