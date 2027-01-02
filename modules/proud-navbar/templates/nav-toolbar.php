@@ -1,5 +1,5 @@
-<h2 id="action-toolbar-label" class="sr-only">Action toolbar</h2><!-- wp-proud-core/modules/proud-navbar/templates/nav-toolbar.php -->
-<ul class="btn-toolbar pull-left list-unstyled clearfix" aria-labelledby="action-toolbar-label">
+<h2 id="<?php echo esc_attr($toolbar_label_id); ?>" class="sr-only action-toolbar-label">Action toolbar</h2><!-- wp-proud-core/modules/proud-navbar/templates/nav-toolbar.php -->
+<ul class="btn-toolbar pull-left list-unstyled clearfix" aria-labelledby="<?php echo esc_attr($toolbar_label_id); ?>">
     <?php do_action('proud_nav_toolbar_pre_buttons'); ?>
     <?php
     if (!get_option('proud_hide_toolbar_nav')) : ?>

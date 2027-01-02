@@ -341,6 +341,11 @@ function get_nav_action_toolbar()
 
     // No plugin overtaking, print template
     if (!$toolbar) {
+        // The toolbar prints once per breakpoint; each copy needs its own label ID.
+        static $toolbar_count = 0;
+        $toolbar_count++;
+        $toolbar_label_id = 'action-toolbar-label' . ($toolbar_count > 1 ? '-' . $toolbar_count : '');
+
         ob_start();
         $action_buttons = get_nav_button_options('toolbar');
         $search_button = get_nav_search_options('toolbar');
