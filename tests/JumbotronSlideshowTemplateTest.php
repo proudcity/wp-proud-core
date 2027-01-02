@@ -34,6 +34,8 @@ class JumbotronSlideshowTemplateTest extends TestCase
 {
     use AppliesPreKsesFilter;
 
+    private string $siteName = 'Town of Fairfax';
+
     private const TEMPLATE = __DIR__ . '/../modules/proud-widget/widgets/jumbotron-header/templates/jumbotron-slideshow.php';
 
     protected function setUp(): void
@@ -42,6 +44,14 @@ class JumbotronSlideshowTemplateTest extends TestCase
         Monkey\setUp();
         Functions\stubTranslationFunctions();
         $this->applyPreKsesFilter();
+        $this->siteName = 'Town of Fairfax';
+
+        Functions\when('get_bloginfo')->alias(function () {
+            return $this->siteName;
+        });
+        Functions\when('wp_specialchars_decode')->alias(static function ($text) {
+            return htmlspecialchars_decode((string) $text, ENT_QUOTES);
+        });
 
         Functions\when('esc_html')->alias(static function ($text) {
             return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false);
@@ -85,7 +95,11 @@ class JumbotronSlideshowTemplateTest extends TestCase
 
     private function render(array $slides): string
     {
-        $instance                = ['slideshow' => $slides];
+        return $this->renderInstance(['slideshow' => $slides]);
+    }
+
+    private function renderInstance(array $instance): string
+    {
         $random_id               = 'proud-header-123';
         $classes                 = ['jumbotron'];
         $arr_styles              = [];
@@ -250,10 +264,101 @@ class JumbotronSlideshowTemplateTest extends TestCase
     {
         $output = $this->render([$this->slide()]);
 
-        $this->assertStringContainsString('<div id="proud-header-123" class="carousel slide jumbotron-slideshow" data-ride="carousel">', $output);
+        $this->assertStringContainsString('<div id="proud-header-123" class="carousel slide jumbotron-slideshow" data-ride="carousel"', $output);
         $this->assertStringContainsString('<ol class="carousel-indicators">', $output);
-        $this->assertStringContainsString('<div class="carousel-inner" role="listbox">', $output);
+        $this->assertStringContainsString('<div class="carousel-inner">', $output);
         $this->assertStringContainsString('<a class="left carousel-control" href="#proud-header-123" role="button" data-slide="prev">', $output);
         $this->assertStringContainsString('<a class="right carousel-control" href="#proud-header-123" role="button" data-slide="next">', $output);
+    }
+
+    // -----------------------------------------------------------------
+    // #3028 carousel roles and slide dots
+    // -----------------------------------------------------------------
+
+    public function test_listbox_role_removed(): void
+    {
+        $output = $this->render([$this->slide()]);
+
+        $this->assertStringNotContainsString('role="listbox"', $output);
+    }
+
+    public function test_carousel_region_has_roledescription_and_label(): void
+    {
+        $output = $this->render([$this->slide()]);
+
+        $this->assertStringContainsString('role="region" aria-roledescription="carousel" aria-label="Town of Fairfax highlights"', $output);
+    }
+
+    /**
+     * blogname is stored entity-encoded, so the label must not encode it again.
+     */
+    public function test_carousel_label_is_not_double_encoded(): void
+    {
+        $this->siteName = 'Parks &amp; Rec&#039;s &quot;Town&quot;';
+
+        $output = $this->render([$this->slide()]);
+
+        $this->assertStringContainsString('aria-label="Parks &amp; Rec&#039;s &quot;Town&quot; highlights"', $output);
+        $this->assertStringNotContainsString('&amp;amp;', $output);
+    }
+
+    public function test_carousel_label_without_a_site_name(): void
+    {
+        $this->siteName = '';
+
+        $output = $this->render([$this->slide()]);
+
+        $this->assertStringContainsString('aria-label="Highlights"', $output);
+    }
+
+    public function test_each_dot_is_a_named_button(): void
+    {
+        $output = $this->render([$this->slide(), $this->slide(), $this->slide()]);
+
+        $this->assertSame(3, substr_count($output, '<button type="button" class="carousel-indicator-button"'));
+        foreach ([0, 1, 2] as $key) {
+            $this->assertStringContainsString('<li data-target="#proud-header-123" data-slide-to="' . $key . '"', $output);
+            $this->assertStringContainsString('<span class="sr-only">Slide ' . ($key + 1) . ' of 3</span>', $output);
+        }
+    }
+
+    public function test_dots_follow_position_when_slide_keys_have_gaps(): void
+    {
+        // Bootstrap goes by position, so a dot carrying the raw key would point past the last slide.
+        $output = $this->render([2 => $this->slide(), 5 => $this->slide()]);
+
+        $this->assertStringContainsString('data-slide-to="0" class=" active"', $output);
+        $this->assertStringContainsString('data-slide-to="1"', $output);
+        $this->assertStringNotContainsString('data-slide-to="5"', $output);
+        $this->assertStringContainsString('<span class="sr-only">Slide 2 of 2</span>', $output);
+        $this->assertStringContainsString('aria-label="2 of 2"', $output);
+        $this->assertSame(1, substr_count($output, 'aria-current="true"'));
+        $this->assertSame(1, substr_count($output, 'class="item active"'));
+    }
+
+    public function test_only_first_dot_is_current(): void
+    {
+        $output = $this->render([$this->slide(), $this->slide()]);
+
+        $this->assertSame(1, substr_count($output, 'aria-current="true"'));
+        $this->assertLessThan(strpos($output, 'data-slide-to="1"'), strpos($output, 'aria-current="true"'));
+    }
+
+    public function test_slides_are_labelled_groups(): void
+    {
+        $output = $this->render([$this->slide(), $this->slide(), $this->slide()]);
+
+        $this->assertSame(3, substr_count($output, 'role="group" aria-roledescription="slide"'));
+        $this->assertStringContainsString('aria-label="2 of 3"', $output);
+    }
+
+    /** A widget saved without slides has no usable 'slideshow' value; it must not fatal. */
+    public function test_missing_slides_render_an_empty_carousel(): void
+    {
+        foreach ([[], ['slideshow' => ''], ['slideshow' => null], ['slideshow' => []]] as $instance) {
+            $html = $this->renderInstance($instance);
+            $this->assertStringContainsString('class="carousel slide jumbotron-slideshow"', $html);
+            $this->assertStringNotContainsString('carousel-indicator-button', $html);
+        }
     }
 }

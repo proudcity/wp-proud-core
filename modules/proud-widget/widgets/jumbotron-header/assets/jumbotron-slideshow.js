@@ -1,5 +1,7 @@
 /**
- * Pause/play control for the Hero unit slideshow (WCAG 2.2.2).
+ * Pause/play control for the Hero unit slideshow (WCAG 2.2.2), plus the slide
+ * dots' current state and Space on the prev/next arrows (WCAG 2.1.1, 4.1.2;
+ * wp-proudcity#3028).
  *
  * Relies on Bootstrap 3 carousel internals ($el.data('bs.carousel').options).
  * Setting options.interval to false is the only lever that stops every Bootstrap
@@ -18,6 +20,33 @@
 
     $('.jumbotron-slideshow').each(function () {
       var $el = $(this);
+
+      // Bootstrap keeps .active on the current dot's <li>; mirror it to the button.
+      function syncDots() {
+        $el.find('.carousel-indicators > li').each(function () {
+          var $dot = $(this).children('.carousel-indicator-button');
+          if ($(this).hasClass('active')) {
+            $dot.attr('aria-current', 'true');
+          } else {
+            $dot.removeAttr('aria-current');
+          }
+        });
+      }
+      $el.on('slid.bs.carousel', syncDots);
+      syncDots();
+
+      // The arrows are links with role="button", so Space needs wiring up.
+      $el.on('keydown', '.carousel-control', function (e) {
+        if (e.which !== 32) {
+          return;
+        }
+        e.preventDefault();
+        if (e.originalEvent && e.originalEvent.repeat) {
+          return;
+        }
+        this.click();
+      });
+
       var $button = $el.children('.carousel-pause-toggle');
       if (!$button.length) {
         return;
@@ -50,7 +79,7 @@
         $icon.toggleClass('fa-pause', playing).toggleClass('fa-play', !playing);
         $label.text($button.attr(playing ? 'data-label-pause' : 'data-label-play'));
         // Announce manual slide changes only while not auto-rotating.
-        $inner.attr('aria-live', playing ? 'off' : 'polite');
+        $inner.attr('aria-live', playing && !focusInside ? 'off' : 'polite');
       }
 
       $button.on('click', function () {
