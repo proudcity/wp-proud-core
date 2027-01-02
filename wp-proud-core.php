@@ -3,7 +3,7 @@
 Plugin Name:        Proud Core
 Plugin URI:         http://getproudcity.com
 Description:        ProudCity distribution
-Version:            2026.12.30.1430
+Version:            2027.01.01.2034
 Author:             ProudCity
 Author URI:         http://getproudcity.com
 

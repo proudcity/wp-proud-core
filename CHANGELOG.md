@@ -1,3 +1,12 @@
+## 2027.01.01.2034
+
+- **Hero slideshow works from the keyboard and reads correctly in screen readers** (wp-proudcity#3028, WCAG 2.1.1, 4.1.2). Each dot is a named button with `aria-current`, the empty `role="listbox"` is gone, the carousel is a region named after the site, and Space works on the arrows. Slide changes are announced while focus holds the rotation. Dots and the starting slide go by position, so slideshows with gaps in their stored keys work, and a slideshow with no slides still renders.
+- **Each action toolbar copy has its own label ID** (wp-proudcity#2956). The first keeps `action-toolbar-label`, the next is `action-toolbar-label-2`.
+- **Meeting category RSS feeds list meetings** (wp-proudcity#3061). `/meeting-taxonomy/<slug>/feed/` was always empty because FAQ Manager turned it into posts and FAQs. It now lists upcoming meetings, soonest first, up to 10, like the all-meetings feed.
+- 12 new tests; suite 820.
+
+References: https://github.com/proudcity/wp-proudcity/issues/3028, https://github.com/proudcity/wp-proudcity/issues/2956, https://github.com/proudcity/wp-proudcity/issues/3061
+
 ## 2026.12.30.1430
 
 - **`[widget]` shortcode is limited to an allow-list and passes only declared settings** (pc-dev-issues#586). `proud_shortcode()` handed every shortcode attribute to `the_widget()`, and widgets print some instance values unescaped, so content saved by an Author-level user could inject markup for every visitor. The shortcode now renders only widgets in the `proud_widget_shortcode_allowed` filter, which defaults to `[ 'SearchBox' ]`. Every stored `[widget` on prod and test is SearchBox. A registered but not allowed widget renders nothing for visitors, and users who can `edit_posts` see "<name> can't be used in the [widget] shortcode." The instance no longer includes `widget_name` or positional attributes, and is limited to the widget's declared setting keys when it has them. Unknown and empty names behave as in 2026.12.30.0948. Tests: 5 new cases in `tests/ProudShortcodeTest.php`; full suite 808/808. Pairs with wp-proud-search 2026.12.30.1430, which escapes the SearchBox placeholder.
